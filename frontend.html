@@ -1,0 +1,1000 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RAG Question Answerer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 40%, #f093fb 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            position: relative;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(255, 255, 255, 0.05) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 950px;
+            background: white;
+            border-radius: 30px;
+            box-shadow: 0 30px 80px rgba(0, 0, 0, 0.25);
+            overflow: hidden;
+            position: relative;
+            z-index: 1;
+            backdrop-filter: blur(10px);
+        }
+
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            color: white;
+            padding: 50px 40px;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 1px, transparent 1px);
+            background-size: 50px 50px;
+            animation: float 20s linear infinite;
+        }
+
+        @keyframes float {
+            0% { transform: translate(0, 0); }
+            100% { transform: translate(50px, 50px); }
+        }
+
+        .header h1 {
+            font-size: 2.8em;
+            margin-bottom: 10px;
+            font-weight: 800;
+            letter-spacing: -1px;
+            position: relative;
+            z-index: 2;
+        }
+
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.95;
+            font-weight: 300;
+            position: relative;
+            z-index: 2;
+        }
+
+        .content {
+            padding: 50px;
+        }
+
+        .input-section {
+            margin-bottom: 35px;
+        }
+
+        .input-section label {
+            display: block;
+            margin-bottom: 12px;
+            font-weight: 700;
+            color: #1a1a1a;
+            font-size: 1.15em;
+            letter-spacing: -0.5px;
+        }
+
+        .input-wrapper {
+            display: flex;
+            gap: 12px;
+            align-items: stretch;
+        }
+
+        #question-input {
+            flex: 1;
+            padding: 16px 22px;
+            border: 2.5px solid #e8e8f0;
+            border-radius: 14px;
+            font-size: 1.05em;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-weight: 500;
+            background: #f9f9ff;
+        }
+
+        #question-input:focus {
+            outline: none;
+            border-color: #667eea;
+            background: white;
+            box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.15);
+            transform: translateY(-2px);
+        }
+
+        #question-input::placeholder {
+            color: #aaa;
+        }
+
+        .btn-ask {
+            padding: 16px 45px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 14px;
+            font-size: 1.05em;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 10px 25px rgba(102, 126, 234, 0.3);
+            white-space: nowrap;
+        }
+
+        .btn-ask:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 15px 35px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-ask:active {
+            transform: translateY(-2px);
+        }
+
+        .btn-ask:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .options {
+            display: flex;
+            gap: 25px;
+            margin-bottom: 35px;
+            flex-wrap: wrap;
+            background: linear-gradient(135deg, #f9f9ff 0%, #f0f0ff 100%);
+            padding: 20px;
+            border-radius: 14px;
+            border: 1px solid #e8e8f0;
+        }
+
+        .option {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .option input[type="checkbox"] {
+            width: 22px;
+            height: 22px;
+            cursor: pointer;
+            accent-color: #667eea;
+        }
+
+        .option label {
+            margin: 0;
+            cursor: pointer;
+            color: #333;
+            font-weight: 600;
+            font-size: 1.05em;
+        }
+
+        .response-section {
+            display: none;
+        }
+
+        .response-section.active {
+            display: block;
+            animation: fadeIn 0.5s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .answer-box {
+            background: linear-gradient(135deg, #f8f9ff 0%, #f0f2ff 100%);
+            border-left: 5px solid #667eea;
+            padding: 28px;
+            border-radius: 16px;
+            margin-bottom: 25px;
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.12);
+        }
+
+        .answer-box h3 {
+            color: #667eea;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+            font-weight: 700;
+        }
+
+        .answer-box p {
+            color: #2a2a2a;
+            line-height: 1.85;
+            font-size: 1.08em;
+        }
+
+        .collapsible-section {
+            background: white;
+            border-radius: 12px;
+            border: 2px solid #e8e8f0;
+            margin-bottom: 20px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        .collapsible-header {
+            padding: 18px 24px;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: linear-gradient(135deg, #f9f9ff 0%, #f0f0ff 100%);
+            font-weight: 700;
+            font-size: 1.1em;
+            color: #333;
+            transition: all 0.3s ease;
+            border-bottom: 2px solid transparent;
+        }
+
+        .collapsible-header:hover {
+            background: linear-gradient(135deg, #f0f0ff 0%, #e8e8ff 100%);
+            border-bottom-color: #667eea;
+        }
+
+        .collapsible-toggle {
+            font-size: 1.3em;
+            transition: transform 0.3s ease;
+            color: #667eea;
+        }
+
+        .collapsible-toggle.open {
+            transform: rotate(180deg);
+        }
+
+        .collapsible-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.3s ease;
+        }
+
+        .collapsible-content.open {
+            max-height: 1000px;
+        }
+
+        .section-inner {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .doc-item {
+            background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%);
+            padding: 12px 16px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid #2196f3;
+        }
+
+        .doc-item-name {
+            color: #1565c0;
+            font-weight: 600;
+        }
+
+        .doc-item-delete {
+            background: #f44336;
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85em;
+            transition: all 0.2s;
+        }
+
+        .doc-item-delete:hover {
+            background: #d32f2f;
+            transform: scale(1.05);
+        }
+
+        .docs-list-empty {
+            text-align: center;
+            color: #999;
+            padding: 20px;
+            font-style: italic;
+        }
+
+        .sources-box {
+            background: linear-gradient(135deg, #f0f4ff 0%, #f5f0ff 100%);
+            padding: 28px;
+            border-radius: 16px;
+            margin-bottom: 25px;
+            border: 2px solid #e0e0ff;
+        }
+
+        .sources-box h3 {
+            color: #764ba2;
+            margin-bottom: 18px;
+            font-size: 1.3em;
+            font-weight: 700;
+        }
+
+        .source-item {
+            background: white;
+            padding: 18px;
+            border-radius: 12px;
+            margin-bottom: 12px;
+            border-left: 4px solid #764ba2;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(118, 75, 162, 0.1);
+        }
+
+        .source-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 6px 16px rgba(118, 75, 162, 0.15);
+        }
+
+        .source-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .source-item strong {
+            color: #1a1a1a;
+            font-weight: 700;
+            font-size: 1.05em;
+        }
+
+        .source-item .page {
+            color: #888;
+            font-size: 0.95em;
+            margin-top: 6px;
+        }
+
+        .chunks-box {
+            background: linear-gradient(135deg, #fff8f0 0%, #ffe8f0 100%);
+            padding: 28px;
+            border-radius: 16px;
+            margin-top: 25px;
+            border: 2px solid #ffe0d0;
+        }
+
+        .chunks-box h3 {
+            color: #e67e22;
+            margin-bottom: 18px;
+            font-size: 1.3em;
+            font-weight: 700;
+        }
+
+        .chunk-item {
+            background: white;
+            padding: 18px;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            border-left: 4px solid #f57c00;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 12px rgba(245, 124, 0, 0.1);
+        }
+
+        .chunk-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 6px 16px rgba(245, 124, 0, 0.15);
+        }
+
+        .chunk-item:last-child {
+            margin-bottom: 0;
+        }
+
+        .chunk-text {
+            color: #333;
+            line-height: 1.7;
+            font-size: 0.98em;
+            font-weight: 500;
+        }
+
+        .chunk-meta {
+            color: #888;
+            font-size: 0.88em;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #eee;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .loading.active {
+            display: block;
+            animation: fadeIn 0.4s ease-in;
+        }
+
+        .spinner {
+            border: 5px solid #f3f3f3;
+            border-top: 5px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1.2s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .loading p {
+            color: #667eea;
+            font-weight: 700;
+            font-size: 1.1em;
+            letter-spacing: 1px;
+        }
+
+        .error-box {
+            background: linear-gradient(135deg, #ffe8e8 0%, #ffe0e8 100%);
+            border-left: 5px solid #f44336;
+            padding: 20px;
+            border-radius: 12px;
+            color: #c62828;
+            font-weight: 600;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 12px rgba(244, 67, 54, 0.15);
+            border: 1px solid #ffcdd2;
+        }
+
+        .status {
+            text-align: center;
+            font-size: 1em;
+            color: #667eea;
+            margin-top: 25px;
+            padding-top: 25px;
+            border-top: 2px solid #e8e8f0;
+            font-weight: 600;
+        }
+
+        @media (max-width: 600px) {
+            .header h1 {
+                font-size: 1.8em;
+            }
+
+            .input-wrapper {
+                flex-direction: column;
+            }
+
+            .btn-ask {
+                width: 100%;
+            }
+
+            .options {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📚 RAG Question Answerer</h1>
+            <p>Ask questions about your documents</p>
+        </div>
+
+        <div class="content">
+            <!-- Upload Section -->
+            <div class="collapsible-section">
+                <div class="collapsible-header" onclick="toggleSection(this)">
+                    <span>📤 Upload File?</span>
+                    <span class="collapsible-toggle">▼</span>
+                </div>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <div class="section-inner">
+                            <input type="file" id="pdf-upload" accept=".pdf" style="display: none;" onchange="uploadPDF()" multiple>
+                            <button class="btn-ask" onclick="document.getElementById('pdf-upload').click()" style="width: 100%; background: linear-gradient(135deg, #4caf50 0%, #45a049 100%); margin: 0;">📁 Choose PDF(s)</button>
+                            <p style="color: #888; font-size: 0.9em; margin: 10px 0 0; text-align: center;">💡 You can select multiple PDFs at once</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Documents Section -->
+            <div class="collapsible-section">
+                <div class="collapsible-header" onclick="toggleSection(this); loadDocuments();">
+                    <span>📚 Show Files (<span id="doc-count">0</span>)</span>
+                    <span class="collapsible-toggle">▼</span>
+                </div>
+                <div class="collapsible-content">
+                    <div class="collapsible-content-inner">
+                        <div class="section-inner">
+                            <div id="docs-container" style="display: flex; flex-direction: column; gap: 10px;">
+                                <div class="docs-list-empty">Click to refresh document list...</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Question Input Section -->
+            <div class="input-section">
+                <label for="question-input">Your Question:</label>
+                <div style="font-size: 0.9em; color: #888; margin-bottom: 8px;">💡 Ask a new question or ask a follow-up about the previous answer</div>
+                <div class="input-wrapper">
+                    <input 
+                        type="text" 
+                        id="question-input" 
+                        placeholder="What would you like to know?" 
+                        onkeypress="if(event.key==='Enter') askQuestion()"
+                    >
+                    <button class="btn-ask" onclick="askQuestion()">Ask</button>
+                </div>
+            </div>
+
+            <div class="options">
+                <div class="option">
+                    <input type="checkbox" id="use-reranker" checked>
+                    <label for="use-reranker">Use Reranker (More Accurate)</label>
+                </div>
+                <div class="option">
+                    <input type="checkbox" id="include-chunks">
+                    <label for="include-chunks">Show Full Chunks</label>
+                </div>
+            </div>
+
+            <!-- FAQ Cache Section -->
+            <div style="background: linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%); padding: 20px; border-radius: 14px; border: 2px solid #ff9800; margin-bottom: 25px; display: none;" id="faq-cache-section">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <p style="font-weight: 600; color: #e65100; margin: 0;">⚡ Cached FAQs (<span id="cache-count">0</span>):</p>
+                    <button class="btn-ask" onclick="clearCache()" style="background: #ff6f00; padding: 8px 15px; font-size: 0.9em; margin: 0;">🗑️ Clear Cache</button>
+                </div>
+                <div id="faq-container" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px;"></div>
+            </div>
+
+            <!-- Metrics Section -->
+            <div style="background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%); padding: 20px; border-radius: 14px; border: 2px solid #4caf50; margin-bottom: 25px;">
+                <p style="font-weight: 600; color: #2e7d32; margin-bottom: 10px;">📊 Query Metrics:</p>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                    <div style="background: white; padding: 15px; border-radius: 8px; border-left: 4px solid #4caf50;">
+                        <p style="color: #888; font-size: 0.9em; margin: 0;">Total Queries</p>
+                        <p style="color: #2e7d32; font-size: 1.8em; font-weight: 700; margin: 5px 0 0;"><span id="total-queries">0</span></p>
+                    </div>
+                    <div style="background: white; padding: 15px; border-radius: 8px; border-left: 4px solid #4caf50;">
+                        <p style="color: #888; font-size: 0.9em; margin: 0;">Estimated Cost</p>
+                        <p style="color: #2e7d32; font-size: 1.8em; font-weight: 700; margin: 5px 0 0;">$<span id="total-cost">0.00</span></p>
+                    </div>
+                    <div style="background: white; padding: 15px; border-radius: 8px; border-left: 4px solid #4caf50;">
+                        <p style="color: #888; font-size: 0.9em; margin: 0;">Cached Answers</p>
+                        <p style="color: #2e7d32; font-size: 1.8em; font-weight: 700; margin: 5px 0 0;"><span id="cached-count">0</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <p>Thinking...</p>
+            </div>
+
+            <div class="response-section" id="response-section">
+                <div id="error-box" class="error-box" style="display: none;"></div>
+
+                <div id="answer-container"></div>
+
+                <div id="sources-container"></div>
+
+                <div id="chunks-container"></div>
+
+                <div class="status" id="status"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let cachedFAQs = [];
+        let lastAnswer = '';  // Store last answer for follow-up context
+
+        // Load documents and metrics on page load
+        window.addEventListener('load', () => {
+            loadDocuments();
+            loadCachedFAQs();
+            loadMetrics();
+        });
+
+        function toggleSection(headerElement) {
+            const content = headerElement.nextElementSibling;
+            const toggle = headerElement.querySelector('.collapsible-toggle');
+            
+            content.classList.toggle('open');
+            toggle.classList.toggle('open');
+        }
+
+        async function uploadPDF() {
+            const fileInput = document.getElementById('pdf-upload');
+            const files = fileInput.files;
+
+            if (!files || files.length === 0) return;
+
+            for (let file of files) {
+                if (!file.name.endsWith('.pdf')) {
+                    alert('Only PDF files are supported!');
+                    continue;
+                }
+
+                const formData = new FormData();
+                formData.append('file', file);
+
+                // Show loading state
+                document.getElementById('loading').classList.add('active');
+                document.getElementById('loading').querySelector('p').textContent = `Uploading ${file.name}...`;
+
+                try {
+                    const response = await fetch('http://localhost:8000/upload', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    if (!response.ok) throw new Error(`Upload failed: ${response.statusText}`);
+                    
+                    const data = await response.json();
+                    alert(`✅ Indexed ${file.name}: ${data.chunks_indexed} chunks`);
+                    
+                    loadDocuments();
+                } catch (error) {
+                    alert(`❌ Error uploading ${file.name}: ${error.message}`);
+                } finally {
+                    document.getElementById('loading').classList.remove('active');
+                }
+            }
+
+            fileInput.value = '';
+        }
+
+        async function loadDocuments() {
+            try {
+                const response = await fetch('http://localhost:8000/documents');
+                if (!response.ok) throw new Error('Failed to load documents');
+                
+                const data = await response.json();
+                const docs = data.documents || [];
+
+                const docsContainer = document.getElementById('docs-container');
+                const docCount = document.getElementById('doc-count');
+
+                docCount.textContent = docs.length;
+
+                if (docs.length === 0) {
+                    docsContainer.innerHTML = '<div class="docs-list-empty">No documents indexed yet. Upload some PDFs!</div>';
+                    return;
+                }
+
+                docsContainer.innerHTML = docs.map(doc => `
+                    <div class="doc-item">
+                        <span class="doc-item-name">📄 ${doc}</span>
+                        <button onclick="deleteDocument('${doc}')" class="doc-item-delete">Delete</button>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading documents:', error);
+                document.getElementById('docs-container').innerHTML = '<div class="docs-list-empty">Error loading documents</div>';
+            }
+        }
+
+        async function deleteDocument(docName) {
+            if (!confirm(`Delete "${docName}" from index? This cannot be undone.`)) return;
+
+            try {
+                const response = await fetch(`http://localhost:8000/documents/${encodeURIComponent(docName)}`, {
+                    method: 'DELETE'
+                });
+
+                if (!response.ok) throw new Error('Failed to delete document');
+                
+                const data = await response.json();
+                alert(`✅ Deleted! Removed ${data.chunks_removed} chunks.`);
+                loadDocuments();
+            } catch (error) {
+                alert(`❌ Error deleting document: ${error.message}`);
+            }
+        }
+
+        async function loadCachedFAQs() {
+            try {
+                const response = await fetch('http://localhost:8000/cache');
+                if (!response.ok) throw new Error('Failed to load cache');
+                
+                const data = await response.json();
+                cachedFAQs = data.cache || [];
+
+                const faqSection = document.getElementById('faq-cache-section');
+                const faqContainer = document.getElementById('faq-container');
+
+                if (cachedFAQs.length === 0) {
+                    faqSection.style.display = 'none';
+                    return;
+                }
+
+                const currentQuestion = document.getElementById('question-input').value.trim();
+
+                faqContainer.innerHTML = cachedFAQs.map((item, i) => `
+                    <div class="faq-item ${item.question.toLowerCase() === currentQuestion.toLowerCase() ? 'active' : ''}" onclick="displayCachedAnswer('${item.question.replace(/'/g, "\\'")}', '${item.answer.replace(/'/g, "\\'")}');" style="background: white; padding: 15px; border-radius: 8px; border-left: 4px solid #ff9800; cursor: pointer; transition: all 0.2s;">
+                        <p style="color: #333; font-weight: 600; margin: 0; font-size: 0.98em;">${item.question}</p>
+                    </div>
+                `).join('');
+
+                document.getElementById('cache-count').textContent = cachedFAQs.length;
+                faqSection.style.display = 'block';
+            } catch (error) {
+                console.error('Error loading cached FAQs:', error);
+            }
+        }
+
+        function displayCachedAnswer(question, answer) {
+            // Update input
+            document.getElementById('question-input').value = question;
+            
+            // Update highlight
+            updateFAQHighlight(question);
+            
+            // Display answer (instant, no API call!)
+            document.getElementById('loading').classList.remove('active');
+            document.getElementById('error-box').style.display = 'none';
+            
+            const answerContainer = document.getElementById('answer-container');
+            answerContainer.innerHTML = `
+                <div class="answer-box">
+                    <h3>📝 Answer (Cached ⚡)</h3>
+                    <p>${answer}</p>
+                </div>
+            `;
+            
+            // Clear sources/chunks
+            document.getElementById('sources-container').innerHTML = '';
+            document.getElementById('chunks-container').innerHTML = '';
+            
+            // Status
+            const statusDiv = document.getElementById('status');
+            statusDiv.textContent = '⚡ Instant answer from cache (no API call)';
+            
+            // Show response
+            document.getElementById('response-section').classList.add('active');
+        }
+
+        async function clearCache() {
+            if (!confirm('Clear all cached FAQs? This cannot be undone.')) return;
+            
+            try {
+                const response = await fetch('http://localhost:8000/cache', {
+                    method: 'DELETE'
+                });
+                
+                if (!response.ok) throw new Error('Failed to clear cache');
+                
+                alert('✅ Cache cleared!');
+                loadCachedFAQs();
+                loadMetrics();
+            } catch (error) {
+                alert(`❌ Error clearing cache: ${error.message}`);
+            }
+        }
+
+        async function loadMetrics() {
+            try {
+                const response = await fetch('http://localhost:8000/metrics');
+                if (!response.ok) throw new Error('Failed to load metrics');
+                
+                const data = await response.json();
+                
+                document.getElementById('total-queries').textContent = data.total_queries;
+                document.getElementById('total-cost').textContent = data.estimated_cost.toFixed(2);
+                document.getElementById('cached-count').textContent = data.cached_count;
+            } catch (error) {
+                console.error('Error loading metrics:', error);
+            }
+        }
+
+        function updateFAQHighlight(selectedQuestion) {
+            document.querySelectorAll('.faq-item').forEach(item => {
+                const question = item.querySelector('p').textContent;
+                if (question === selectedQuestion) {
+                    item.classList.add('active');
+                    item.style.background = 'linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%)';
+                    item.style.borderLeftColor = '#ff6f00';
+                    item.style.boxShadow = '0 4px 12px rgba(255, 152, 0, 0.3)';
+                } else {
+                    item.classList.remove('active');
+                    item.style.background = 'white';
+                    item.style.borderLeftColor = '#ff9800';
+                    item.style.boxShadow = 'none';
+                }
+            });
+        }
+
+        async function askQuestion() {
+            const question = document.getElementById('question-input').value.trim();
+            
+            if (!question) {
+                alert('Please enter a question!');
+                return;
+            }
+
+            const useReranker = document.getElementById('use-reranker').checked;
+            const includeChunks = document.getElementById('include-chunks').checked;
+
+            // Show loading
+            document.getElementById('loading').classList.add('active');
+            document.getElementById('loading').querySelector('p').textContent = 'Thinking...';
+            document.getElementById('response-section').classList.remove('active');
+
+            try {
+                const response = await fetch('http://localhost:8000/query', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        question: question,
+                        use_reranker: useReranker,
+                        include_chunks: includeChunks,
+                        previous_answer: lastAnswer || null  // Send last answer for context
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const data = await response.json();
+
+                // Hide loading
+                document.getElementById('loading').classList.remove('active');
+                
+                // Hide error box on success
+                document.getElementById('error-box').style.display = 'none';
+
+                // Cache the Q&A
+                await cacheQA(question, data.answer);
+                loadCachedFAQs();
+                loadMetrics();
+                
+                // Highlight current FAQ
+                updateFAQHighlight(question);
+
+                // Display answer
+                displayAnswer(data, includeChunks);
+
+                // Show response
+                document.getElementById('response-section').classList.add('active');
+
+            } catch (error) {
+                console.error('Error:', error);
+                document.getElementById('loading').classList.remove('active');
+
+                const errorBox = document.getElementById('error-box');
+                errorBox.textContent = `Error: ${error.message}. Make sure the FastAPI server is running on http://localhost:8000`;
+                errorBox.style.display = 'block';
+
+                document.getElementById('response-section').classList.add('active');
+            }
+        }
+
+        async function cacheQA(question, answer) {
+            try {
+                await fetch('http://localhost:8000/cache', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ question, answer })
+                });
+            } catch (error) {
+                console.log('Note: Could not cache Q&A (non-critical)');
+            }
+        }
+
+        function displayAnswer(data, includeChunks) {
+            // Answer
+            const answerContainer = document.getElementById('answer-container');
+            answerContainer.innerHTML = `
+                <div class="answer-box">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                        <h3 style="margin: 0; color: #667eea;">📝 Answer</h3>
+                        <button onclick="copyToClipboard('${data.answer.replace(/'/g, "\\'")}');" style="background: #667eea; color: white; border: none; padding: 8px 15px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 0.9em;">📋 Copy</button>
+                    </div>
+                    <p>${data.answer}</p>
+                </div>
+            `;
+            
+            // Store answer for follow-up context
+            lastAnswer = data.answer;
+
+            // Sources
+            const sourcesContainer = document.getElementById('sources-container');
+            if (data.sources && data.sources.length > 0) {
+                sourcesContainer.innerHTML = `
+                    <div class="sources-box">
+                        <h3>📚 Sources</h3>
+                        ${data.sources.map((src, i) => `
+                            <div class="source-item">
+                                <strong>${i + 1}. ${src.document}</strong>
+                                <div class="page">Page ${src.page}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else {
+                sourcesContainer.innerHTML = '';
+            }
+
+            // Chunks
+            const chunksContainer = document.getElementById('chunks-container');
+            if (includeChunks && data.chunks && data.chunks.length > 0) {
+                chunksContainer.innerHTML = `
+                    <div class="chunks-box">
+                        <h3>📖 Retrieved Chunks</h3>
+                        ${data.chunks.map((chunk, i) => `
+                            <div class="chunk-item">
+                                <div class="chunk-text">${chunk.text.substring(0, 500)}${chunk.text.length > 500 ? '...' : ''}</div>
+                                <div class="chunk-meta">
+                                    📄 ${chunk.document_name} | Page ${chunk.page_number}
+                                    ${chunk.similarity_score ? `| Similarity: ${(chunk.similarity_score * 100).toFixed(1)}%` : ''}
+                                    ${chunk.rerank_score ? `| Rerank: ${(chunk.rerank_score * 100).toFixed(1)}%` : ''}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else {
+                chunksContainer.innerHTML = '';
+            }
+
+            // Status
+            const statusDiv = document.getElementById('status');
+            const sourceCount = data.sources ? data.sources.length : 0;
+            const chunkCount = data.chunks ? data.chunks.length : 0;
+            statusDiv.textContent = `✅ Retrieved ${sourceCount} sources${includeChunks ? ` (${chunkCount} chunks)` : ''}`;
+        }
+
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                alert('✅ Answer copied to clipboard!');
+            }).catch(err => {
+                alert('❌ Failed to copy');
+            });
+        }
+
+        // Allow Enter key to submit
+        document.getElementById('question-input').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                askQuestion();
+            }
+        });
+    </script>
+</body>
+</html>
